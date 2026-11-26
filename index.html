@@ -82,14 +82,20 @@
             font-size: 0.95rem;
         }
 
-        select, input[type="text"], input[type="number"], input[type="date"] {
+        select, input[type="text"], input[type="number"], input[type="date"], textarea {
             width: 100%;
             padding: 9px 10px;
             border: 1px solid #ced4da;
             border-radius: 4px;
             font-size: 1rem;
             box-sizing: border-box;
+            font-family: inherit;
             transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        textarea {
+            resize: vertical;
+            line-height: 1.35;
         }
 
         .weight-custom-row {
@@ -563,7 +569,7 @@
             margin-left: auto;
         }
 
-        /* ================= 自用模式樣式 (左右留白 12mm，支援自訂字體大小且不超出邊界) ================= */
+        /* ================= 自用模式樣式 (左右留白 12mm，支援無日期放大兩排排版) ================= */
         #self-layout {
             width: 100%;
             height: 100%;
@@ -575,6 +581,11 @@
             align-items: center;
             color: #000;
             overflow: hidden;
+        }
+
+        #self-layout.no-date {
+            padding: 3.5mm var(--content-padding-x);
+            justify-content: center;
         }
 
         .self-date {
@@ -598,8 +609,9 @@
         #selfDisplayItem {
             font-size: 64pt;
             font-weight: bold;
-            white-space: nowrap;
-            line-height: 1.12;
+            white-space: pre;
+            text-align: center;
+            line-height: 1.08;
         }
 
         /* ================= 香菇貼模式樣式 (每排5個、12.6pt大字體填滿寬度與高度、上限23人) ================= */
@@ -906,8 +918,9 @@
         </div>
 
         <div class="input-group">
-            <label>顯示文字 (可手動修改)</label>
-            <input type="text" id="inputSelfItem" placeholder="請輸入顯示文字" oninput="updateContent()">
+            <label>顯示文字 (可手動修改，按 Enter 可換行)</label>
+            <textarea id="inputSelfItem" rows="2" placeholder="請輸入顯示文字" oninput="updateContent()"></textarea>
+            <span class="weight-hint">無日期時，長文字會自動放大成兩排顯示</span>
         </div>
 
         <!-- 自用字體大小調整區 (預設最大並自動鎖定安全邊界) -->
@@ -919,19 +932,24 @@
             <div class="font-slider-item">
                 <div class="font-slider-header">
                     <span>顯示文字大小 (pt)</span>
-                    <span class="font-actual-badge" id="selfItemActualBadge">實際: 64pt</span>
+                    <span class="font-actual-badge" id="selfItemActualBadge">實際: 80pt</span>
                 </div>
                 <div class="font-slider-row">
-                    <input type="range" id="selfItemFontRange" min="14" max="64" step="0.5" value="64" oninput="syncFontInput('selfItem', 'range')">
-                    <input type="number" id="selfItemFontNum" min="14" max="64" step="0.5" value="64" oninput="syncFontInput('selfItem', 'num')">
+                    <input type="range" id="selfItemFontRange" min="14" max="80" step="0.5" value="80" oninput="syncFontInput('selfItem', 'range')">
+                    <input type="number" id="selfItemFontNum" min="14" max="80" step="0.5" value="80" oninput="syncFontInput('selfItem', 'num')">
                 </div>
             </div>
 
             <button type="button" class="btn-reset-font" onclick="resetSelfFontSize()">↺ 恢復預設字體大小 (最大)</button>
         </div>
 
-        <div class="input-group">
-            <label>選擇日期 (預設瀏覽器今天)</label>
+        <div class="checkbox-group" onclick="toggleSelfDate(event)">
+            <input type="checkbox" id="inputSelfShowDate" onchange="toggleSelfDate(event)">
+            <label style="margin-bottom: 0; cursor: pointer;">顯示日期 (取消勾選可放大成兩排)</label>
+        </div>
+
+        <div class="input-group" id="selfDateGroup" style="display: none;">
+            <label>選擇日期</label>
             <input type="date" id="selfDate" onchange="updateContent()">
             <span id="selfDateHint" class="date-display-text"></span>
         </div>
@@ -1023,8 +1041,8 @@
             </div>
 
             <!-- ================= 自用預覽版面 ================= -->
-            <div id="self-layout">
-                <div class="self-date" id="selfDisplayDate">11/13</div>
+            <div id="self-layout" class="no-date">
+                <div class="self-date" id="selfDisplayDate" style="display: none;">11/13</div>
                 <div class="self-item-container" id="selfItemContainer">
                     <span id="selfDisplayItem">特選/盒菇/日燦</span>
                 </div>
@@ -1170,6 +1188,14 @@
         xiezhan: {
             label: "木耳：協展",
             name: "協展",
+            items: [
+                { name: "木耳(大)", weightVal: "30", weightUnit: "台斤" },
+                { name: "木耳(小)", weightVal: "30", weightUnit: "台斤" }
+            ]
+        },
+        wang_mingxing: {
+            label: "木耳：王明星",
+            name: "王明星",
             items: [
                 { name: "木耳(大)", weightVal: "30", weightUnit: "台斤" },
                 { name: "木耳(小)", weightVal: "30", weightUnit: "台斤" }
@@ -1361,9 +1387,70 @@
 
     // 恢復自用預設字體大小 (預設最大)
     function resetSelfFontSize() {
-        document.getElementById('selfItemFontRange').value = 64;
-        document.getElementById('selfItemFontNum').value = 64;
+        const showDate = document.getElementById('inputSelfShowDate').checked;
+        const maxFont = showDate ? 64 : 80;
+        document.getElementById('selfItemFontRange').value = maxFont;
+        document.getElementById('selfItemFontNum').value = maxFont;
         updateContent();
+    }
+
+    // 切換自用是否顯示日期
+    function toggleSelfDate(e) {
+        const cb = document.getElementById('inputSelfShowDate');
+        if (e && e.target !== cb && e.type === 'click') {
+            cb.checked = !cb.checked;
+        }
+        const dateGroup = document.getElementById('selfDateGroup');
+        const rangeEl = document.getElementById('selfItemFontRange');
+        const numEl = document.getElementById('selfItemFontNum');
+
+        if (cb.checked) {
+            dateGroup.style.display = 'block';
+            if (!document.getElementById('selfDate').value) {
+                document.getElementById('selfDate').value = getTaipeiTimeParts().dateStr;
+            }
+            if (parseFloat(rangeEl.value) > 64) {
+                rangeEl.value = 64;
+                numEl.value = 64;
+            }
+        } else {
+            dateGroup.style.display = 'none';
+            rangeEl.value = 80;
+            numEl.value = 80;
+        }
+        updateContent();
+    }
+
+    // 將單行長文字自動平衡切分為兩排（優先在斜線 /、空格或符號處斷行）
+    function splitTextIntoTwoLines(text) {
+        const trimmed = text.trim();
+        if (!trimmed || trimmed.includes('\n')) return trimmed;
+
+        const len = trimmed.length;
+        if (len <= 2) return trimmed;
+
+        const mid = len / 2;
+        let bestBreak = -1;
+        let bestScore = Infinity;
+
+        // 尋找最接近正中央的分隔符號（如 /、／、空格、・、-）
+        for (let i = 1; i < len; i++) {
+            const prevChar = trimmed[i - 1];
+            if (prevChar === '/' || prevChar === '／' || prevChar === ' ' || prevChar === '・' || prevChar === '-') {
+                const dist = Math.abs(i - mid);
+                if (dist < bestScore) {
+                    bestScore = dist;
+                    bestBreak = i;
+                }
+            }
+        }
+
+        // 若無明確分隔符號，直接從中間對半切分
+        if (bestBreak === -1) {
+            bestBreak = Math.ceil(mid);
+        }
+
+        return trimmed.slice(0, bestBreak) + '\n' + trimmed.slice(bestBreak);
     }
 
     // 載入儲存的香菇貼農民設定
@@ -1469,7 +1556,7 @@
         const tDay = String(taipeiTomorrow.getDate()).padStart(2, '0');
         document.getElementById('arrivalDate').value = `${tYear}-${tMonth}-${tDay}`;
 
-        // 農場、自用、香菇貼預設今天
+        // 農場、香菇貼預設今天；自用預設不顯示日期（但先填入今天供勾選時使用）
         document.getElementById('farmDate').value = tp.dateStr;
         document.getElementById('selfDate').value = tp.dateStr;
         document.getElementById('mushroomDate').value = tp.dateStr;
@@ -1902,48 +1989,80 @@
 
         } else if (category === 'self') {
             const selfItem = document.getElementById('inputSelfItem').value;
+            const showDate = document.getElementById('inputSelfShowDate').checked;
             const selfDateVal = document.getElementById('selfDate').value;
 
+            const selfLayout = document.getElementById('self-layout');
             const selfDisplayDate = document.getElementById('selfDisplayDate');
             const selfDateHint = document.getElementById('selfDateHint');
             const selfDisplayItem = document.getElementById('selfDisplayItem');
             const selfItemContainer = document.getElementById('selfItemContainer');
 
-            if (selfDateVal) {
-                const parts = selfDateVal.split('-');
-                const d = new Date(parts[0], parts[1] - 1, parts[2]);
-                const y = d.getFullYear();
-                const m = String(d.getMonth() + 1).padStart(2, '0');
-                const day = String(d.getDate()).padStart(2, '0');
-                selfDateHint.innerText = `${y}/${m}/${day} (${weekDays[d.getDay()]})`;
-                selfDisplayDate.innerText = `${m}/${day}`;
+            if (showDate) {
+                selfLayout.classList.remove('no-date');
+                selfDisplayDate.style.display = 'block';
+                if (selfDateVal) {
+                    const parts = selfDateVal.split('-');
+                    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    selfDateHint.innerText = `${y}/${m}/${day} (${weekDays[d.getDay()]})`;
+                    selfDisplayDate.innerText = `${m}/${day}`;
+                } else {
+                    selfDateHint.innerText = "";
+                    selfDisplayDate.innerText = "";
+                }
             } else {
+                selfLayout.classList.add('no-date');
+                selfDisplayDate.style.display = 'none';
                 selfDateHint.innerText = "";
-                selfDisplayDate.innerText = "";
             }
 
-            // 自用顯示文字字體計算，保證不超出左右留白與上下列印邊界
-            const desiredSelfFont = parseFloat(document.getElementById('selfItemFontRange').value) || 64;
-            let selfFontSize = desiredSelfFont;
-            selfDisplayItem.innerText = selfItem || "";
-            selfDisplayItem.style.fontSize = selfFontSize + "pt";
-
+            // 自用顯示文字字體計算（支援無日期時自動放大成兩排）
+            const desiredSelfFont = parseFloat(document.getElementById('selfItemFontRange').value) || (showDate ? 64 : 80);
             const maxSelfWidth = selfItemContainer.clientWidth;
             const maxSelfHeight = selfItemContainer.clientHeight;
-            while (
-                (selfDisplayItem.offsetWidth > maxSelfWidth || selfDisplayItem.offsetHeight > maxSelfHeight) &&
-                selfFontSize > 6
-            ) {
-                selfFontSize -= 0.5;
-                selfDisplayItem.style.fontSize = selfFontSize + "pt";
+
+            function fitTextToBox(textStr) {
+                let fs = desiredSelfFont;
+                selfDisplayItem.innerText = textStr;
+                selfDisplayItem.style.fontSize = fs + "pt";
+                while (
+                    (selfDisplayItem.offsetWidth > maxSelfWidth || selfDisplayItem.offsetHeight > maxSelfHeight) &&
+                    fs > 6
+                ) {
+                    fs -= 0.5;
+                    selfDisplayItem.style.fontSize = fs + "pt";
+                }
+                return fs;
+            }
+
+            let finalFontSize = fitTextToBox(selfItem || "");
+            let usedTwoLines = false;
+
+            // 若未勾選日期且未手動換行，比較「單排」與「自動切兩排」哪種字體更大
+            if (!showDate && selfItem && !selfItem.includes('\n')) {
+                const singleLineFont = finalFontSize;
+                const twoLineText = splitTextIntoTwoLines(selfItem);
+                if (twoLineText !== selfItem) {
+                    const twoLineFont = fitTextToBox(twoLineText);
+                    if (twoLineFont > singleLineFont + 2) {
+                        finalFontSize = twoLineFont;
+                        usedTwoLines = true;
+                    } else {
+                        finalFontSize = fitTextToBox(selfItem);
+                    }
+                }
             }
 
             const selfBadge = document.getElementById('selfItemActualBadge');
-            if (selfFontSize < desiredSelfFont) {
-                selfBadge.textContent = `已達邊界上限: ${selfFontSize}pt`;
+            const twoLineTag = usedTwoLines ? ' (兩排)' : '';
+            if (finalFontSize < desiredSelfFont) {
+                selfBadge.textContent = `上限鎖定: ${finalFontSize}pt${twoLineTag}`;
                 selfBadge.classList.add('is-clamped');
             } else {
-                selfBadge.textContent = `實際: ${selfFontSize}pt`;
+                selfBadge.textContent = `實際: ${finalFontSize}pt${twoLineTag}`;
                 selfBadge.classList.remove('is-clamped');
             }
 
